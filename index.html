@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correttore verifiche C++</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#202633;background:#f4f6fb}
+body{margin:0}header{background:#17365d;color:white;padding:24px 5%;}header h1{margin:0 0 6px}
+main{max-width:1100px;margin:24px auto;padding:0 16px}
+.card{background:white;border:1px solid #dce2ec;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 2px 8px #172b4d0b}
+h2{font-size:20px;margin-top:0}.muted{color:#64748b;font-size:14px}
+label{display:block;font-weight:600;margin:12px 0 6px}
+input,textarea,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:7px;font:inherit}
+textarea{min-height:100px}
+button{border:0;border-radius:7px;padding:10px 15px;background:#1d5fa7;color:white;font-weight:600;cursor:pointer;margin:8px 6px 0 0}
+button.secondary{background:#e8eef6;color:#17365d}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5eaf1;font-size:14px}
+.notice{background:#fff7df;border-left:4px solid #d69e20;padding:12px;border-radius:6px;line-height:1.45}
+.good{background:#eaf7ef;border-left:4px solid #2e8b57;padding:12px;border-radius:6px}
+.pill{display:inline-block;background:#e8eef6;color:#17365d;padding:4px 8px;border-radius:20px;font-size:12px}
+@media(max-width:700px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Correttore verifiche C++</h1><div>Area docente · gestione locale di verifiche, studenti e casi di test</div></header>
+<main>
+<section class="card">
+<h2>1. Dati della verifica</h2>
+<label for="titolo">Titolo della verifica</label><input id="titolo" placeholder="Es. Verifica su cicli e vettori">
+<label for="testo">Testo della consegna</label><textarea id="testo" placeholder="Incolla qui la consegna della verifica..."></textarea>
+<label for="soluzione">Soluzione di riferimento (facoltativa, non vincolante)</label><textarea id="soluzione" placeholder="Incolla qui una possibile soluzione..."></textarea>
+<button onclick="saveExercise()">Salva impostazioni in questa sessione</button>
+<span id="saveMsg" class="muted"></span>
+</section>
+<section class="card">
+<h2>2. Casi di test</h2>
+<p class="muted">Inserisci input e risultato atteso. I casi restano modificabili prima della correzione.</p>
+<div class="row"><div><label for="caseName">Nome del test</label><input id="caseName" placeholder="Es. Caso normale"></div><div><label for="casePoints">Punteggio</label><input id="casePoints" type="number" min="0" value="10"></div></div>
+<label for="caseInput">Input da fornire al programma</label><textarea id="caseInput" placeholder="Un valore per riga, come richiesto dal programma"></textarea>
+<label for="caseExpected">Output atteso</label><textarea id="caseExpected" placeholder="Risultato atteso"></textarea>
+<button onclick="addCase()">Aggiungi caso di test</button>
+<div id="cases"><p class="muted">Nessun caso di test inserito.</p></div>
+</section>
+<section class="card">
+<h2>3. Carica i file degli studenti</h2>
+<p class="muted">Seleziona insieme tutti i file .cpp. Il nome del file sarà usato per identificare lo studente.</p>
+<label for="files">File C++ (.cpp)</label><input id="files" type="file" accept=".cpp,.cc,.cxx" multiple>
+<div id="students"><p class="muted">Nessun file caricato.</p></div>
+</section>
+<section class="card">
+<h2>4. Griglia di valutazione</h2>
+<p class="muted">Esempio iniziale: modifica i pesi in base alla verifica. I punteggi non vengono ancora calcolati automaticamente.</p>
+<table><thead><tr><th>Voce</th><th>Peso</th></tr></thead><tbody id="rubric">
+<tr><td>Correttezza e funzionalità</td><td><input type="number" value="50" min="0" class="weight"></td></tr>
+<tr><td>Algoritmo e logica</td><td><input type="number" value="25" min="0" class="weight"></td></tr>
+<tr><td>Struttura del programma</td><td><input type="number" value="15" min="0" class="weight"></td></tr>
+<tr><td>Chiarezza e leggibilità</td><td><input type="number" value="10" min="0" class="weight"></td></tr>
+</tbody></table>
+<p id="weightTotal" class="muted"></p>
+</section>
+<section class="card">
+<h2>Stato del progetto</h2>
+<div class="notice"><b>Versione iniziale:</b> questa pagina gestisce consegna, soluzione di riferimento, casi di test, caricamento multiplo dei sorgenti e griglia. Non compila ancora i programmi e non assegna voti automatici: il motore di compilazione/esecuzione C++ e la generazione assistita dei test sono i prossimi componenti da integrare e verificare. Non caricare qui dati personali degli studenti su repository pubblici.</div>
+<p class="muted">I dati inseriti nella pagina non vengono inviati a un server; ricaricando la pagina la sessione corrente si azzera. Per ora conserva separatamente i file originali e i test.</p>
+</section>
+</main>
+<script>
+const tests=[];
+let studentFiles=[];
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function saveExercise(){document.getElementById('saveMsg').textContent='Impostazioni disponibili in questa sessione.';}
+function addCase(){
+ const name=document.getElementById('caseName').value.trim()||'Test '+(tests.length+1);
+ const points=Number(document.getElementById('casePoints').value)||0;
+ tests.push({name,points,input:document.getElementById('caseInput').value,expected:document.getElementById('caseExpected').value});
+ renderCases();
+ document.getElementById('caseName').value='';document.getElementById('caseInput').value='';document.getElementById('caseExpected').value='';
+}
+function renderCases(){
+ const el=document.getElementById('cases');
+ if(!tests.length){el.innerHTML='<p class="muted">Nessun caso di test inserito.</p>';return;}
+ el.innerHTML='<table><thead><tr><th>Test</th><th>Punti</th><th>Input</th><th>Output atteso</th><th></th></tr></thead><tbody>'+
+ tests.map((t,i)=>`<tr><td>${esc(t.name)}</td><td>${t.points}</td><td><pre>${esc(t.input)}</pre></td><td><pre>${esc(t.expected)}</pre></td><td><button class="secondary" onclick="removeCase(${i})">Elimina</button></td></tr>`).join('')+'</tbody></table>';
+}
+function removeCase(i){tests.splice(i,1);renderCases();}
+document.getElementById('files').addEventListener('change',e=>{
+ studentFiles=[...e.target.files];
+ const el=document.getElementById('students');
+ if(!studentFiles.length){el.innerHTML='<p class="muted">Nessun file caricato.</p>';return;}
+ el.innerHTML='<p><span class="pill">'+studentFiles.length+' file caricati</span></p><table><thead><tr><th>Studente (dal nome file)</th><th>File</th><th>Dimensione</th></tr></thead><tbody>'+
+ studentFiles.map(f=>`<tr><td>${esc(f.name.replace(/\.[^.]+$/,''))}</td><td>${esc(f.name)}</td><td>${(f.size/1024).toFixed(1)} KB</td></tr>`).join('')+'</tbody></table>';
+});
+function total(){let n=[...document.querySelectorAll('.weight')].reduce((s,e)=>s+(Number(e.value)||0),0);document.getElementById('weightTotal').textContent='Totale pesi: '+n+' / 100'+(n===100?' ✓':' · modifica i pesi per arrivare a 100');}
+document.querySelectorAll('.weight').forEach(e=>e.addEventListener('input',total));total();
+</script>
+</body></html>
